@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.modules.auth.dto; import jakarta.validation.constraints.*; public record RegisterRequest(@NotBlank @Email(message="Email không đúng định dạng") String email,@NotBlank(message="Họ tên là bắt buộc") String fullName,@NotBlank @Size(min=8,message="Mật khẩu phải có ít nhất 8 ký tự") String password){}

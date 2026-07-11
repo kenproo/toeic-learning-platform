@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.modules.authorization.repository; import com.truong2k4.toeic.modules.authorization.entity.Permission; import java.util.Optional; import org.springframework.data.mongodb.repository.MongoRepository; public interface PermissionRepository extends MongoRepository<Permission,String>{ Optional<Permission> findByName(String name); }

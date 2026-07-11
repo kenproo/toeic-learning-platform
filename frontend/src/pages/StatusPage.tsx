@@ -1,0 +1,1 @@
+import {Link} from 'react-router-dom'; export const StatusPage=({code,title}:{code:string;title:string})=><main className="state"><p className="eyebrow">{code}</p><h1>{title}</h1><Link className="button" to="/">Về trang chủ</Link></main>;

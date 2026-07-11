@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.modules.authorization.repository; import com.truong2k4.toeic.modules.authorization.entity.Role; import java.util.*; import org.springframework.data.mongodb.repository.MongoRepository; public interface RoleRepository extends MongoRepository<Role,String>{ Optional<Role> findByName(String name); List<Role> findByIdIn(Collection<String> ids); }

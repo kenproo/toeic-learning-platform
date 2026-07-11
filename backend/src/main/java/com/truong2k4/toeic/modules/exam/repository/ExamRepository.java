@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.modules.exam.repository; import com.truong2k4.toeic.modules.exam.entity.*; import org.springframework.data.domain.*; import org.springframework.data.mongodb.repository.MongoRepository; public interface ExamRepository extends MongoRepository<Exam,String>{Page<Exam> findByStatus(ExamStatus status,Pageable pageable);}

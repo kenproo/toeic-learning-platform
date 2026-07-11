@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import com.truong2k4.toeic.common.api.ResponseCode; import org.springframework.http.HttpStatus; public class ResourceNotFoundException extends BaseException { public ResourceNotFoundException(String message){super(ResponseCode.RESOURCE_NOT_FOUND.getCode(),HttpStatus.NOT_FOUND,message);} }

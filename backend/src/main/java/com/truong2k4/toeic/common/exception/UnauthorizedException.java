@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import com.truong2k4.toeic.common.api.ResponseCode; import org.springframework.http.HttpStatus; public class UnauthorizedException extends BaseException { public UnauthorizedException(String message){super(ResponseCode.UNAUTHORIZED.getCode(),HttpStatus.UNAUTHORIZED,message);} }

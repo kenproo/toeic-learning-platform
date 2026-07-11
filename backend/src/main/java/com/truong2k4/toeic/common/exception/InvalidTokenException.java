@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import com.truong2k4.toeic.common.api.ResponseCode; import org.springframework.http.HttpStatus; public class InvalidTokenException extends BaseException { public InvalidTokenException(String message){super(ResponseCode.UNAUTHORIZED.getCode(),HttpStatus.UNAUTHORIZED,message);} }

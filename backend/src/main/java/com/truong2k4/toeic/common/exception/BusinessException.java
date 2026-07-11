@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import org.springframework.http.HttpStatus; public class BusinessException extends BaseException { public BusinessException(String code,String message){super(code,HttpStatus.BAD_REQUEST,message);} }

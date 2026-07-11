@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import com.truong2k4.toeic.common.api.ResponseCode; import org.springframework.http.HttpStatus; public class ForbiddenException extends BaseException { public ForbiddenException(String message){super(ResponseCode.FORBIDDEN.getCode(),HttpStatus.FORBIDDEN,message);} }

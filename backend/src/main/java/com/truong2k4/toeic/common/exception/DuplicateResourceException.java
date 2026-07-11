@@ -1,0 +1,1 @@
+package com.truong2k4.toeic.common.exception; import com.truong2k4.toeic.common.api.ResponseCode; import org.springframework.http.HttpStatus; public class DuplicateResourceException extends BaseException { public DuplicateResourceException(String message){super(ResponseCode.DUPLICATE_RESOURCE.getCode(),HttpStatus.CONFLICT,message);} }

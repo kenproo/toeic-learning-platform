@@ -1,18 +1,63 @@
 spring:
   application:
     name: toeic-backend
+  servlet:
+    multipart:
+      max-file-size: 55MB
+      max-request-size: 110MB
   profiles:
     default: local
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
   data:
     mongodb:
       uri: ${MONGODB_URI}
       auto-index-creation: true
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+    test-connection: false
 server:
+  shutdown: graceful
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+    min-response-size: 2KB
+    mime-types: application/json,text/html,text/plain,text/css,application/javascript
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
   servlet:
     context-path: /
 springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:true}
   swagger-ui:
+    enabled: ${OPENAPI_ENABLED:true}
     path: /swagger-ui.html
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  observations:
+    key-values:
+      application: ${spring.application.name}
 app:
   jwt:
     secret: ${JWT_SECRET}
@@ -20,3 +65,15 @@ app:
     refresh-token-days: ${JWT_REFRESH_TOKEN_DAYS:14}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    allow-credentials: ${CORS_ALLOW_CREDENTIALS:false}
+    max-age-seconds: ${CORS_MAX_AGE_SECONDS:3600}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+  email-verification:
+    enabled: ${MAIL_ENABLED:false}
+    from: ${MAIL_FROM:no-reply@toeicmaster.local}
+    code-minutes: ${EMAIL_VERIFICATION_CODE_MINUTES:10}
+    resend-cooldown-seconds: ${EMAIL_VERIFICATION_RESEND_SECONDS:60}
+logging:
+  pattern:
+    level: "%5p [requestId:%X{requestId:-}]"

@@ -1,0 +1,108 @@
+BACKEND ENTITY & SOLID AUDIT
+============================
+Date: 2026-07-30
+Scope: Spring Boot backend, including the ETS package import flow.
+
+EXECUTIVE CONCLUSION
+--------------------
+The current entity set is sufficient for:
+  - authentication, email verification, password reset and refresh-token revocation;
+  - role/permission authorization;
+  - a published-exam catalogue and JSON metadata import;
+  - protected ETS Reading package import, with questions, passages and answer keys
+    stored in separate MongoDB collections.
+
+The persistence model is now sufficient to implement a TOEIC test-taking product. The
+runtime APIs/services for starting, answering, submitting and scoring an attempt remain
+the next implementation layer.
+
+CURRENT ENTITIES
+----------------
+1. Auth and user domain - sufficient for current requirements
+   User                     users                       Account identity and assigned roles.
+   Role                     roles                       RBAC role and permission references.
+   Permission               permissions                 Named authority.
+   RefreshToken             refresh_tokens              Hashed, revocable, expiring session token.
+   EmailVerificationToken   email_verification_tokens   Hashed, expiring verification challenge.
+   PasswordResetToken       password_reset_tokens       Hashed, expiring reset challenge.
+
+2. Exam catalogue domain - sufficient for listing/import management
+   Exam                     exams                       Learner-visible metadata, publication state,
+                                                       duration and question count.
+   ExamCatalog              exam_catalog                Stable test identity and active release pointer.
+   ExamRelease              exam_releases               Immutable imported version metadata.
+   ExamQuestion             exam_questions              Public question content per release.
+   ExamPassageSet           exam_passage_sets           Public Part 6/7 material per release.
+   ExamSolution             exam_solutions              Server-only answer key per release.
+
+ETS IMPORT SECURITY BOUNDARY
+----------------------------
+- The public ZIP is used for test, question and passage content.
+- The admin/extraction ZIP is used only for solutions.
+- EtsPackageImportService validates identical test IDs, a one-to-one question/solution
+  relation and that every correct answer is one of the public options.
+- ExamSolution has no response DTO and is not returned by the published-exam API.
+
+SOLID STATUS
+------------
+S - Single Responsibility Principle
+  PASS (ETS import): EtsPackageImportService owns ZIP parsing, package validation and
+  persistence. ExamService owns the exam catalogue and simple JSON metadata import.
+  FOLLOW-UP: AuthService still combines registration, token lifecycle, verification,
+  password reset and Google identity orchestration. Split it into AuthSessionService,
+  VerificationService and PasswordResetService when that module grows further.
+
+O - Open/Closed Principle
+  PARTIAL PASS: New package-specific behavior is isolated in EtsPackageImportService;
+  normal JSON imports do not need to change. For future IELTS/TOEFL or another ETS
+  schema version, introduce an ExamPackageImporter interface with separate adapters.
+
+L - Liskov Substitution Principle
+  PASS: The current implementation does not use inheritance-based service/entity
+  hierarchies. Mongo repositories operate on their own aggregate type.
+
+I - Interface Segregation Principle
+  PASS: Each Mongo repository serves one aggregate. Public responses use DTOs rather
+  than exposing persistence entities.
+
+D - Dependency Inversion Principle
+  PARTIAL PASS: Services depend on Spring Data repository abstractions and ObjectMapper.
+  The ETS source contract is deliberately retained as Map<String,Object> inside an
+  anti-corruption boundary. If the external schema becomes stable, replace those maps
+  with typed source-contract DTOs and a mapper; do not let external JSON types leak
+  into learner-facing APIs.
+
+IMPLEMENTED EXAM-RUNTIME ENTITIES
+---------------------------------
+1. ExamAttempt
+   id, userId, examReleaseId, status, startedAt, submittedAt, expiresAt, elapsedSeconds.
+2. AttemptAnswer
+   attemptId, questionId, selectedOption, answeredAt. Use a compound unique index on
+   (attemptId, questionId).
+3. ExamResult
+   attemptId, raw listening/reading counts, TOEIC scaled scores, total score, calculatedAt.
+4. UserProgress / SkillProgress
+   userId, period, part/skill metrics and last activity; do not derive dashboard data
+   from an unbounded attempt collection on every request.
+5. MediaAsset
+   id, storageKey, MIME type, checksum, byte size, owner/reference and lifecycle status.
+   This is needed before serving fallback images from the ETS package.
+
+DATA INTEGRITY FOLLOW-UP
+------------------------
+- A package import writes several collections. Use MongoDB transactions on a replica
+  set, or keep new releases STAGED until all writes have succeeded and activate only
+  after a verification job. Do not delete an active release before its replacement is
+  validated.
+- Add compound indexes for (releaseId, question id), (releaseId, passage-set id) and
+  (releaseId, solution question id) if imports or retrieval grow beyond the current
+  single-test scale.
+- Preserve the active-release pointer in ExamCatalog; all learner attempt records must
+  reference a release ID, never only the mutable Exam catalogue item.
+
+CURRENT DECISION
+----------------
+The backend is cleanly structured enough for the current Admin + ETS import scope and
+now has the persistence aggregates required for learner test submission. Implement the
+attempt, answer, submit, scoring and progress-query APIs in separate services so that
+this entity model remains SOLID as it grows.

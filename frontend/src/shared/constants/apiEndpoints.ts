@@ -15,5 +15,11 @@ export const API_ENDPOINTS = {
   attempts: {detail: (id: string) => `/api/v1/attempts/${id}`, answers: (id: string) => `/api/v1/attempts/${id}/answers`, submit: (id: string) => `/api/v1/attempts/${id}/submit`},
   results: {detail: (id: string) => `/api/v1/results/${id}`, review: (id: string) => `/api/v1/results/${id}/review`},
   progress: {overview: '/api/v1/progress/overview', history: '/api/v1/progress/history'},
-  admin: {exams: '/api/v1/admin/exams', questions: '/api/v1/admin/questions', questionGroups: '/api/v1/admin/question-groups'},
+  admin: {
+    dashboard: '/api/v1/admin/dashboard',
+    importExams: '/api/v1/admin/exams/import',
+    importEtsPackage: '/api/v1/admin/exams/import-ets-package',
+    exams: '/api/v1/admin/exams',
+    questions: '/api/v1/admin/questions',
+    questionGroups: '/api/v1/admin/question-groups'},
 } as const;

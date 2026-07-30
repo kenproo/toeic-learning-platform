@@ -1,6 +1,8 @@
 package com.truong2k4.toeic.modules.auth.service;
 
 import com.truong2k4.toeic.common.exception.*;
+import com.truong2k4.toeic.common.config.properties.EmailVerificationProperties;
+import com.truong2k4.toeic.common.config.properties.JwtProperties;
 import com.truong2k4.toeic.common.security.*;
 import com.truong2k4.toeic.modules.auth.dto.*;
 import com.truong2k4.toeic.modules.auth.entity.EmailVerificationToken;
@@ -19,7 +21,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -43,8 +44,8 @@ public class AuthService {
   private final CustomUserDetailsService details;
   private final JwtService jwt;
   private final GoogleIdentityService googleIdentity;
-  @Value("${app.email-verification.code-minutes:10}") private long verificationMinutes;
-  @Value("${app.email-verification.resend-cooldown-seconds:60}") private long resendCooldownSeconds;
+  private final EmailVerificationProperties emailVerificationProperties;
+  private final JwtProperties jwtProperties;
 
   public RegistrationResponse register(RegisterRequest request) {
     String email = normalizeEmail(request.email());
@@ -63,7 +64,11 @@ public class AuthService {
     user.setEnabled(false);
     user = users.save(user);
     issueVerificationCode(user, false);
-    return new RegistrationResponse(email, true, Duration.ofMinutes(verificationMinutes).toSeconds());
+    return new RegistrationResponse(
+      email,
+      true,
+      Duration.ofMinutes(emailVerificationProperties.codeMinutes()).toSeconds()
+    );
   }
 
   public AuthResponse verifyEmail(VerifyEmailRequest request) {
@@ -198,7 +203,9 @@ public class AuthService {
   private void issueVerificationCode(User user, boolean enforceCooldown) {
     Instant now = Instant.now();
     Optional<EmailVerificationToken> existing = verificationTokens.findByEmail(user.getEmail());
-    if (enforceCooldown && existing.filter(token -> token.getSentAt().plusSeconds(resendCooldownSeconds).isAfter(now)).isPresent()) {
+    if (enforceCooldown && existing.filter(token ->
+      token.getSentAt().plusSeconds(emailVerificationProperties.resendCooldownSeconds()).isAfter(now)
+    ).isPresent()) {
       throw new BusinessException("VERIFICATION_RESEND_TOO_SOON", "Vui lòng chờ trước khi yêu cầu mã mới");
     }
     String code = "%06d".formatted(secureRandom.nextInt(1_000_000));
@@ -207,10 +214,15 @@ public class AuthService {
     token.setTokenHash(hash(code));
     token.setFailedAttempts(0);
     token.setSentAt(now);
-    token.setExpiresAt(now.plus(verificationMinutes, ChronoUnit.MINUTES));
+    token.setExpiresAt(now.plus(emailVerificationProperties.codeMinutes(), ChronoUnit.MINUTES));
     verificationTokens.save(token);
     try {
-      verificationEmailSender.send(user.getEmail(), user.getFullName(), code, verificationMinutes);
+      verificationEmailSender.send(
+        user.getEmail(),
+        user.getFullName(),
+        code,
+        emailVerificationProperties.codeMinutes()
+      );
     } catch (RuntimeException exception) {
       verificationTokens.deleteByEmail(user.getEmail());
       throw exception;
@@ -220,7 +232,9 @@ public class AuthService {
   private void issuePasswordResetCode(User user) {
     Instant now = Instant.now();
     Optional<PasswordResetToken> existing = passwordResetTokens.findByEmail(user.getEmail());
-    if (existing.filter(token -> token.getSentAt().plusSeconds(resendCooldownSeconds).isAfter(now)).isPresent()) {
+    if (existing.filter(token ->
+      token.getSentAt().plusSeconds(emailVerificationProperties.resendCooldownSeconds()).isAfter(now)
+    ).isPresent()) {
       return;
     }
     String code = "%06d".formatted(secureRandom.nextInt(1_000_000));
@@ -229,10 +243,15 @@ public class AuthService {
     token.setTokenHash(hash(code));
     token.setFailedAttempts(0);
     token.setSentAt(now);
-    token.setExpiresAt(now.plus(verificationMinutes, ChronoUnit.MINUTES));
+    token.setExpiresAt(now.plus(emailVerificationProperties.codeMinutes(), ChronoUnit.MINUTES));
     passwordResetTokens.save(token);
     try {
-      verificationEmailSender.sendPasswordReset(user.getEmail(), user.getFullName(), code, verificationMinutes);
+      verificationEmailSender.sendPasswordReset(
+        user.getEmail(),
+        user.getFullName(),
+        code,
+        emailVerificationProperties.codeMinutes()
+      );
     } catch (RuntimeException exception) {
       passwordResetTokens.deleteByEmail(user.getEmail());
       throw exception;
@@ -245,7 +264,7 @@ public class AuthService {
     refreshes.save(RefreshToken.builder()
       .userId(user.id())
       .tokenHash(hash(raw))
-      .expiresAt(Instant.now().plus(14, ChronoUnit.DAYS))
+      .expiresAt(Instant.now().plus(jwtProperties.refreshTokenDays(), ChronoUnit.DAYS))
       .build());
     return new AuthResponse(jwt.createAccessToken(user), raw, "Bearer", jwt.expiresInSeconds(), me(user));
   }

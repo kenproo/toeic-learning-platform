@@ -2,6 +2,15 @@ spring:
   config:
     activate:
       on-profile: prod
+  data:
+    mongodb:
+      auto-index-creation: false
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 logging:
   level:
     com.truong2k4.toeic: INFO
+    org.springframework.security: WARN

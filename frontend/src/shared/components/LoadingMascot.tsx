@@ -1,4 +1,4 @@
-import catMascot from '../../assets/green-cat-loader.webp';
+import catMascot from '../../assets/cyan-cat-loader.webp';
 
 export function LoadingMascot({label = 'Đang chuẩn bị bài học...'}: {label?: string}) {
   return (

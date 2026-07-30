@@ -5,6 +5,7 @@ import {z} from 'zod';
 import {zodResolver} from '@hookform/resolvers/zod';
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -13,24 +14,24 @@ import {
   MailCheck,
   RefreshCw,
   ShieldCheck,
+  TestTube2,
   UserRound,
 } from 'lucide-react';
 import {Link, useNavigate} from 'react-router-dom';
 import {toast} from 'sonner';
-import {authApi, type AuthResponse} from '../api/authApi';
+import {authApi} from '../api/authApi';
+import type {AuthResponse} from '../model/auth.types';
 import {useAuthStore} from '../../../app/store/authStore';
 import {normalizeApiError} from '../../../shared/api/normalizeApiError';
 import {GoogleSignInButton} from '../components/GoogleSignInButton';
+import {DEMO_USER} from '../../demo/demoData';
 
-const loginSchema = z.object({
-  email: z.string().email('Email không đúng định dạng'),
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu'),
-});
-const registerSchema = loginSchema.extend({
+const registerSchema = z.object({
   fullName: z.string().min(1, 'Vui lòng nhập họ tên'),
+  email: z.string().email('Email không đúng định dạng'),
   password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự'),
 });
-type AuthValues = {fullName?: string; email: string; password: string};
+type AuthValues = {fullName: string; email: string; password: string};
 
 function Field({label, icon, children, error}: {label: string; icon: ReactNode; children: ReactNode; error?: string}) {
   return <label className="auth-field"><span>{label}</span><div className="input-wrap">{icon}{children}</div>{error && <small>{error}</small>}</label>;
@@ -39,12 +40,14 @@ function Field({label, icon, children, error}: {label: string; icon: ReactNode; 
 function AuthForm({register}: {register?: boolean}) {
   const nav = useNavigate();
   const setSession = useAuthStore((state) => state.setSession);
+  const setDemoSession = useAuthStore((state) => state.setDemoSession);
   const [error, setError] = useState('');
+  const [googleError, setGoogleError] = useState('');
   const [visible, setVisible] = useState(false);
   const [verificationEmail, setVerificationEmail] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [resendSeconds, setResendSeconds] = useState(0);
-  const form = useForm<AuthValues>({resolver: zodResolver(register ? registerSchema : loginSchema)});
+  const form = useForm<AuthValues>({resolver: zodResolver(registerSchema)});
 
   useEffect(() => {
     if (resendSeconds <= 0) return;
@@ -53,10 +56,8 @@ function AuthForm({register}: {register?: boolean}) {
   }, [resendSeconds]);
 
   const saveSession = useCallback((data: AuthResponse) => {
-    sessionStorage.setItem('toeic_refresh_token', data.refreshToken);
-    sessionStorage.setItem('toeic_permissions', JSON.stringify(data.user.permissions));
-    setSession(data.accessToken, data.user);
-    nav('/');
+    setSession(data);
+    nav(data.user.roles.includes('ADMIN') ? '/admin' : '/');
   }, [nav, setSession]);
 
   const applyError = (caught: unknown) => {
@@ -65,7 +66,6 @@ function AuthForm({register}: {register?: boolean}) {
     Object.entries(normalized.fieldErrors ?? {}).forEach(([key, value]) => form.setError(key as keyof AuthValues, {message: value}));
   };
 
-  const loginMutation = useMutation({mutationFn: authApi.login, onSuccess: saveSession, onError: applyError});
   const registerMutation = useMutation({
     mutationFn: authApi.register,
     onSuccess: (data) => {
@@ -95,19 +95,25 @@ function AuthForm({register}: {register?: boolean}) {
   const googleMutation = useMutation({
     mutationFn: authApi.google,
     onSuccess: saveSession,
-    onError: (caught) => setError(normalizeApiError(caught).message),
+    onError: (caught) => setGoogleError(normalizeApiError(caught).message),
   });
   const handleGoogle = useCallback((credential: string) => {
-    setError('');
+    setGoogleError('');
     googleMutation.mutate(credential);
   }, [googleMutation]);
 
-  const submitCredentials = (values: AuthValues) => {
-    setError('');
-    if (register) registerMutation.mutate(values as Required<AuthValues>);
-    else loginMutation.mutate({email: values.email, password: values.password});
+  const handleDemoLogin = () => {
+    setDemoSession(DEMO_USER);
+    toast.success('Đã mở tài khoản demo', {description: 'Dashboard đã có sẵn dữ liệu mẫu để bạn trải nghiệm.'});
+    nav('/');
   };
-  const isPending = loginMutation.isPending || registerMutation.isPending || googleMutation.isPending;
+
+
+  const submitRegistration = (values: AuthValues) => {
+    setError('');
+    registerMutation.mutate(values);
+  };
+  const isPending = registerMutation.isPending || googleMutation.isPending;
 
   return <main className="auth-page">
     <Link className="auth-back" to="/"><ArrowLeft size={16}/> Về trang chủ</Link>
@@ -126,7 +132,7 @@ function AuthForm({register}: {register?: boolean}) {
         </ul>
       </div>
 
-      <div className="auth-card">
+      <div className={`auth-card ${!register ? 'auth-google-only' : ''}`}>
         {verificationEmail ? <div className="verification-step">
           <div className="verification-icon"><MailCheck size={28}/><i><ShieldCheck size={13}/></i></div>
           <div className="auth-card-head">
@@ -168,27 +174,44 @@ function AuthForm({register}: {register?: boolean}) {
         </div> : <>
           <div className="auth-card-head">
             <p className="eyebrow">{register ? 'THAM GIA CÙNG CHÚNG TÔI' : 'ĐĂNG NHẬP TÀI KHOẢN'}</p>
-            <h2>{register ? 'Tạo tài khoản mới' : 'Chào mừng trở lại'}</h2>
-            <p>{register ? 'Tài khoản sẽ được kích hoạt sau khi xác thực email.' : 'Tiếp tục lộ trình luyện tập TOEIC của bạn.'}</p>
+            <h2>{register ? 'Tạo tài khoản mới' : 'Đăng nhập trong một chạm'}</h2>
+            <p>{register ? 'Tài khoản sẽ được kích hoạt sau khi xác thực email.' : 'Dùng tài khoản Google để tiếp tục lộ trình TOEIC ngay lập tức.'}</p>
           </div>
-          <GoogleSignInButton onCredential={handleGoogle} disabled={googleMutation.isPending}/>
-          <div className="auth-divider"><span>hoặc dùng email</span></div>
-          <form onSubmit={form.handleSubmit(submitCredentials)}>
-            {register && <Field label="Họ và tên" icon={<UserRound size={18}/>} error={form.formState.errors.fullName?.message}>
+          <GoogleSignInButton
+            onCredential={handleGoogle}
+            disabled={isPending}
+            mode={register ? 'register' : 'login'}
+            error={googleError}
+          />
+          {!register && <>
+            <div className="auth-divider"><span>hoặc trải nghiệm ngay</span></div>
+            <button type="button" className="demo-account-button" onClick={handleDemoLogin}>
+              <span><TestTube2 size={20}/></span>
+              <div><b>Dùng tài khoản demo</b><small>Có sẵn kết quả và tiến độ học mẫu</small></div>
+              <ArrowRight size={18}/>
+            </button>
+          </>}
+          {register ? <>
+            <div className="auth-divider"><span>hoặc đăng ký bằng email</span></div>
+            <form onSubmit={form.handleSubmit(submitRegistration)}>
+            <Field label="Họ và tên" icon={<UserRound size={18}/>} error={form.formState.errors.fullName?.message}>
               <input autoComplete="name" placeholder="Nhập họ và tên" {...form.register('fullName')}/>
-            </Field>}
+            </Field>
             <Field label="Email" icon={<Mail size={18}/>} error={form.formState.errors.email?.message}>
               <input type="email" autoComplete="email" placeholder="name@example.com" {...form.register('email')}/>
             </Field>
             <Field label="Mật khẩu" icon={<LockKeyhole size={18}/>} error={form.formState.errors.password?.message}>
-              <input type={visible ? 'text' : 'password'} autoComplete={register ? 'new-password' : 'current-password'} placeholder="Nhập mật khẩu" {...form.register('password')}/>
+              <input type={visible ? 'text' : 'password'} autoComplete="new-password" placeholder="Nhập mật khẩu" {...form.register('password')}/>
               <button type="button" className="password-toggle" onClick={() => setVisible(!visible)} aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}>{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
             </Field>
-            {!register && <Link className="forgot-link" to="/forgot-password">Quên mật khẩu?</Link>}
             {error && <p className="form-error">{error}</p>}
-            <button className="auth-submit" disabled={isPending}>{isPending ? 'Đang xử lý…' : register ? 'Gửi mã xác thực' : 'Đăng nhập'}</button>
-          </form>
-          <p className="auth-switch">{register ? 'Đã có tài khoản?' : 'Chưa có tài khoản?'} <Link to={register ? '/login' : '/register'}>{register ? 'Đăng nhập' : 'Đăng ký ngay'}</Link></p>
+            <button className="auth-submit" disabled={isPending}>{isPending ? 'Đang xử lý…' : 'Gửi mã xác thực'}</button>
+            </form>
+            <p className="auth-switch">Đã có tài khoản? <Link to="/login">Đăng nhập</Link></p>
+          </> : <div className="google-only-note">
+            <ShieldCheck size={17}/>
+            <p>TOEIC Master chỉ nhận thông tin cơ bản từ Google để xác thực tài khoản. Bạn không cần nhập hoặc lưu thêm mật khẩu.</p>
+          </div>}
         </>}
       </div>
     </section>

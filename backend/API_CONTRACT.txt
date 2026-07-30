@@ -1,0 +1,57 @@
+RUNTIME EXAM API CONTRACT (v1)
+===============================
+All endpoints require Bearer JWT. All responses use ApiResponse<T>, request IDs and
+the global exception envelope already configured by the application.
+
+ATTEMPT LIFECYCLE
+-----------------
+POST /api/v1/exams/{examId}/attempts
+  Starts an attempt against the immutable active release of a published exam.
+  Returns 201 + AttemptResponse.
+  Rejects content that has no active/complete release with 409 EXAM_CONTENT_NOT_READY.
+
+GET /api/v1/attempts/{attemptId}
+  Returns the caller's AttemptResponse only.
+
+GET /api/v1/attempts/{attemptId}/questions
+  Returns public question content and the caller's selected option. Correct answers,
+  explanations and ExamSolution data are never returned.
+
+PUT /api/v1/attempts/{attemptId}/answers/{questionId}
+  Body: { "selectedOption": "A" }
+  Upserts the latest answer. Validates ownership, attempt state, expiry, question-release
+  membership and the option label against the public question contract.
+
+POST /api/v1/attempts/{attemptId}/submit
+  Scores all submitted answers, writes one ExamResult, changes the attempt to SUBMITTED
+  and updates UserProgress. Repeating this call after a successful submit is idempotent:
+  it returns the existing result.
+
+GET /api/v1/results/attempts/{attemptId}
+  Returns the caller's result for a submitted attempt.
+
+GET /api/v1/progress/overview
+  Returns the caller's denormalized dashboard read model.
+
+ADMIN MEDIA METADATA
+--------------------
+POST /api/v1/admin/media-assets
+  Registers metadata only after an object-storage provider has uploaded a file.
+  The request includes storageKey, SHA-256 checksum, MIME type, byteSize and original name.
+  It rejects duplicate storage keys/checksums.
+
+GET /api/v1/admin/media-assets/{assetId}
+  Returns registered asset metadata. Admin role is enforced by /api/v1/admin/** security.
+
+PRODUCTION INVARIANTS
+---------------------
+- Attempts reference releaseId, not mutable exam metadata.
+- A user cannot read or alter another user's attempt/result.
+- AttemptAnswer is unique per (attemptId, questionId).
+- ExamResult is unique per attemptId.
+- Submission never returns the answer key or explanation source.
+- MongoDB imports/submissions spanning multiple collections should run on a replica set
+  with transactions enabled before production rollout; otherwise retain STAGED releases
+  and introduce compensating cleanup/retry jobs.
+- TOEIC scaled-score fields are intentionally nullable until a licensed, versioned score
+  conversion table is supplied. Raw and part-level correctness are authoritative today.

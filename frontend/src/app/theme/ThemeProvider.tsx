@@ -13,7 +13,7 @@ export function ThemeProvider({children}: {children: ReactNode}) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#081b14' : '#0c7a55');
+    document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b1220' : '#f8fafc');
     try {
       localStorage.setItem('toeic_theme', theme);
     } catch {
